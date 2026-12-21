@@ -23,8 +23,10 @@ function videoData(extra: { [key: string]: any } = {}) {
         reported_times: 0,
         size: '9MB',
         original_media_url: '/media/original/clip.mp4',
+        video_download_url: '/api/v1/media/abc/download',
+        cover_download_url: '/api/v1/media/abc/cover',
         encodings_info: {
-            '720': { h264: { status: 'success', progress: 100, url: '/media/enc/720.mp4', title: 'h264-720', size: '4MB' } },
+            '720': { h264: { status: 'success', progress: 100, url: '/media/enc/720.mp4', title: 'h264-720', size: '4MB', encoding_id: 7 } },
         },
         ...extra,
     };
@@ -101,9 +103,13 @@ describe('components/media-actions', () => {
             const { container, unmount } = render();
             click(container.querySelector('.more-options button'));
             click(container.querySelector('[data-page-id="videoDownloadOptions"]'));
-            const links = Array.from(container.querySelectorAll('.video-download-options a')) as HTMLAnchorElement[];
-            expect(links.map((a) => a.textContent)).toEqual(['720 - H264 (4MB)', 'Original file (9MB)']);
-            expect(links[0].getAttribute('download')).toBe('Clip_720_H264');
+            const form = container.querySelector('.video-download-options form') as HTMLFormElement;
+            const options = Array.from(form.querySelectorAll('button'));
+            expect(form.method).toBe('post');
+            expect(form.getAttribute('action')).toBe('/api/v1/media/abc/download');
+            expect(options.map((button) => button.textContent)).toEqual(['720 - H264 (4MB)', 'Original file (9MB)']);
+            expect(options.map((button) => button.value)).toEqual(['7', 'original']);
+            expect(form.querySelector('a')?.getAttribute('href')).toBe('/api/v1/media/abc/cover');
             expect(container.querySelector('.more-options')?.className).toContain('video-downloads');
             unmount();
         });

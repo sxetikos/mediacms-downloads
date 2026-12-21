@@ -6,16 +6,18 @@ from urllib.parse import quote, unquote
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
+from django.utils.text import slugify
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_GET, require_safe
+from django.views.decorators.http import require_GET, require_POST, require_safe
 
-from ..methods import is_mediacms_editor
-from ..models import Category, Media, Subtitle
-from ..models.utils import access_version, media_state_cache_key
+from ..methods import is_media_allowed_type, is_mediacms_editor
+from ..models import Category, Media, Subtitle, VideoDownloadStats
+from ..models.utils import PREVIEW_PROFILE_NAME, access_version, media_state_cache_key
 
 UID_RE = re.compile(r"^[0-9a-f]{32}$")
 FILENAME_UID_RE = re.compile(r"^([0-9a-f]{32})(?:[._]|$)")
@@ -210,10 +212,70 @@ def media_auth(request):
     return HttpResponse(status=204 if allowed else 403)
 
 
+def _can_view_media(user, media):
+    return media.state != "private" or (user.is_authenticated and (user.has_member_access_to_media(media) or is_mediacms_editor(user)))
+
+
+def _downloadable_video(friendly_token):
+    media = get_object_or_404(Media.objects.select_related("user"), friendly_token=friendly_token, media_type="video")
+    if not is_media_allowed_type(media):
+        raise Http404
+    return media
+
+
+def _attachment(file, filename):
+    if not file:
+        raise Http404
+    try:
+        return FileResponse(file.open("rb"), as_attachment=True, filename=filename, content_type="application/octet-stream")
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+
+
+@never_cache
+@require_POST
+def download_video(request, friendly_token):
+    media = _downloadable_video(friendly_token)
+    if not _can_view_media(request.user, media) or not media.allow_download:
+        return HttpResponse(status=403)
+
+    variant = request.POST.get("variant", "")
+    if variant == "original" and settings.SHOW_ORIGINAL_MEDIA:
+        file = media.media_file
+    elif variant.isascii() and variant.isdecimal() and len(variant) <= 10 and int(variant) <= 2147483647:
+        encodings = media.encodings.filter(chunk=False, status="success", progress=100).exclude(profile__name=PREVIEW_PROFILE_NAME)
+        file = get_object_or_404(encodings, pk=int(variant)).media_file
+    else:
+        raise Http404
+
+    response = _attachment(file, os.path.basename(file.name or ""))
+    try:
+        _, created = VideoDownloadStats.objects.get_or_create(media=media, defaults={"starts": 1})
+        if not created:
+            VideoDownloadStats.objects.filter(media=media).update(starts=F("starts") + 1)
+    except Exception:
+        response.close()
+        raise
+    return response
+
+
+@never_cache
+@require_safe
+def download_video_cover(request, friendly_token):
+    media = _downloadable_video(friendly_token)
+    if not _can_view_media(request.user, media) or not media.allow_download:
+        return HttpResponse(status=403)
+
+    cover = media.cover_file
+    _, extension = os.path.splitext(cover.name or "")
+    title = slugify(media.title, allow_unicode=True)[:100] or "video"
+    return _attachment(cover, f"{title}-cover{extension}")
+
+
 @require_safe
 def view_pdf(request, friendly_token):
     media = get_object_or_404(Media.objects.select_related("user"), friendly_token=friendly_token, media_type="pdf")
-    if media.state == "private" and not (request.user.is_authenticated and (request.user.has_member_access_to_media(media) or is_mediacms_editor(request.user))):
+    if not _can_view_media(request.user, media):
         return HttpResponse(status=403)
     if not settings.SHOW_ORIGINAL_MEDIA or not media.media_file or not media.media_file.storage.exists(media.media_file.name):
         raise Http404

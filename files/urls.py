@@ -53,6 +53,8 @@ urlpatterns = [
     re_path(r"^view", views.view_media, name="get_media"),
     re_path(r"^upload", views.upload_media, name="upload_media"),
     # API VIEWS
+    re_path(rf"^api/v1/media/{friendly_token}/download$", views.download_video, name="download_video"),
+    re_path(rf"^api/v1/media/{friendly_token}/cover$", views.download_video_cover, name="download_video_cover"),
     re_path(rf"^api/v1/media/{friendly_token}/pdf$", views.view_pdf, name="view_pdf"),
     re_path(r"^api/v1/media/user/bulk_actions$", views.MediaBulkUserActions.as_view()),
     re_path(r"^api/v1/media/user/bulk_actions/$", views.MediaBulkUserActions.as_view()),

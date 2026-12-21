@@ -3,6 +3,8 @@ from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import BigIntegerField
+from django.db.models.functions import Coalesce
 from tinymce.widgets import TinyMCE
 
 from rbac.models import RBACGroup
@@ -43,10 +45,19 @@ class MediaAdmin(admin.ModelAdmin):
         "encoding_status",
         "featured",
         "get_comments_count",
+        "video_download_starts",
     ]
     list_filter = ["state", "is_reviewed", "encoding_status", "featured", "category"]
     ordering = ("-add_date",)
-    readonly_fields = ("user", "tags", "category", "channel")
+    readonly_fields = ("user", "tags", "category", "channel", "video_download_starts")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(download_start_count=Coalesce("download_stats__starts", 0, output_field=BigIntegerField()))
+
+    @admin.display(description="Video download starts", ordering="download_start_count")
+    def video_download_starts(self, obj):
+        if obj and obj.media_type == "video":
+            return getattr(obj, "download_start_count", 0)
 
     def get_comments_count(self, obj):
         return obj.comments.count()

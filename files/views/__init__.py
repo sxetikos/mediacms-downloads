@@ -16,7 +16,7 @@ from .media import MediaList  # noqa: F401
 from .media import MediaPlaylistMembership  # noqa: F401
 from .media import MediaSearch  # noqa: F401
 from .media import media_share  # noqa: F401
-from .media_auth import media_auth, view_pdf  # noqa: F401
+from .media_auth import download_video, download_video_cover, media_auth, view_pdf  # noqa: F401
 from .pages import about  # noqa: F401
 from .pages import add_subtitle  # noqa: F401
 from .pages import approval_required  # noqa: F401

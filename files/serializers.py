@@ -123,6 +123,18 @@ class SingleMediaSerializer(CategoriesInfoMixin, serializers.ModelSerializer):
     user = serializers.ReadOnlyField(source="user.username")
     url = serializers.SerializerMethodField()
     is_shared = serializers.SerializerMethodField()
+    video_download_url = serializers.SerializerMethodField()
+    cover_download_url = serializers.SerializerMethodField()
+
+    def get_video_download_url(self, obj):
+        if obj.media_type == "video" and obj.allow_download:
+            return reverse("download_video", kwargs={"friendly_token": obj.friendly_token})
+        return None
+
+    def get_cover_download_url(self, obj):
+        if obj.media_type == "video" and obj.allow_download and obj.cover_file:
+            return reverse("download_video_cover", kwargs={"friendly_token": obj.friendly_token})
+        return None
 
     def get_url(self, obj):
         return self.context["request"].build_absolute_uri(obj.get_absolute_url())
@@ -194,6 +206,8 @@ class SingleMediaSerializer(CategoriesInfoMixin, serializers.ModelSerializer):
             "ratings_info",
             "add_subtitle_url",
             "allow_download",
+            "video_download_url",
+            "cover_download_url",
             "slideshow_items",
         )
 

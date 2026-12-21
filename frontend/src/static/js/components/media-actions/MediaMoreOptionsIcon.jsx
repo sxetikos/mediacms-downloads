@@ -7,50 +7,9 @@ import { MediaPageStore } from '../../utils/stores/';
 import { CircleIconButton, MaterialIcon, NavigationContentApp, NavigationMenuList, PopupMain } from '../_shared/';
 import { ReportForm } from '../report-form/ReportForm';
 import { applyDefaultProps } from '../../utils/helpers/applyDefaultProps';
+import { VideoDownloadOptions, videoDownloadItems } from './VideoMediaDownloadLink';
 
-function downloadOptions(mediaData, allowDownload) {
-  const site = siteConfig;
-
-  const encodingsInfo = mediaData.encodings_info;
-
-  const options = {};
-
-  let k, g;
-
-  for (k in encodingsInfo) {
-    if (encodingsInfo.hasOwnProperty(k)) {
-      if (Object.keys(encodingsInfo[k]).length) {
-        for (g in encodingsInfo[k]) {
-          if (encodingsInfo[k].hasOwnProperty(g)) {
-            if ('success' === encodingsInfo[k][g].status && 100 === encodingsInfo[k][g].progress && null !== encodingsInfo[k][g].url) {
-              options[encodingsInfo[k][g].title] = {
-                text: k + ' - ' + g.toUpperCase() + ' (' + encodingsInfo[k][g].size + ')',
-                link: formatInnerLink(encodingsInfo[k][g].url, site.url),
-                linkAttr: {
-                  target: '_blank',
-                  download: mediaData.title + '_' + k + '_' + g.toUpperCase(),
-                },
-              };
-            }
-          }
-        }
-      }
-    }
-  }
-
-  options.original_media_url = {
-    text: 'Original file (' + mediaData.size + ')',
-    link: formatInnerLink(mediaData.original_media_url, site.url),
-    linkAttr: {
-      target: '_blank',
-      download: mediaData.title,
-    },
-  };
-
-  return Object.values(options);
-}
-
-function optionsItems(userCan, mediaData, allowDownload, downloadLink, mediaReported) {
+function optionsItems(userCan, mediaData, allowDownload, downloadLink, videoDownloads, mediaReported) {
 
   const items = [];
 
@@ -75,7 +34,7 @@ function optionsItems(userCan, mediaData, allowDownload, downloadLink, mediaRepo
           },
         });
       }
-    } else {
+    } else if (videoDownloads.length) {
       items.push({
         itemType: 'open-subpage',
         text: 'Download',
@@ -152,7 +111,8 @@ function getPopupPages(userCan, mediaData, allowDownload, downloadLink, mediaRep
 
   const mediaIsVideo = 'video' === mediaType;
 
-  const navItems = optionsItems(userCan, mediaData, allowDownload, downloadLink, mediaReported);
+  const videoDownloads = mediaIsVideo && allowDownload && userCan.downloadMedia ? videoDownloadItems(mediaData) : [];
+  const navItems = optionsItems(userCan, mediaData, allowDownload, downloadLink, videoDownloads, mediaReported);
 
   const pages = {};
 
@@ -231,11 +191,11 @@ function getPopupPages(userCan, mediaData, allowDownload, downloadLink, mediaRep
     );
   }
 
-  if (allowDownload && userCan.downloadMedia && mediaIsVideo) {
+  if (videoDownloads.length) {
     pages.videoDownloadOptions = (
       <div className="video-download-options">
         <PopupMain>
-          <NavigationMenuList items={downloadOptions(mediaData, allowDownload)} />
+          <VideoDownloadOptions action={mediaData.video_download_url} items={videoDownloads} />
         </PopupMain>
       </div>
     );

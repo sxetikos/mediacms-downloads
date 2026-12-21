@@ -11,7 +11,7 @@ from django.core.mail import EmailMessage
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render
 from django.utils.html import strip_tags
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 
 from cms.version import VERSION
 from files.methods import get_interactive_email_connection, user_allowed_to_upload
@@ -775,6 +775,7 @@ def upload_media(request):
     return render(request, "cms/add-media.html", context)
 
 
+@ensure_csrf_cookie
 def view_media(request):
     """View media view"""
 

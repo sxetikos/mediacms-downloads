@@ -837,6 +837,10 @@ class Media(models.Model):
         return None
 
     @property
+    def cover_file(self):
+        return self.uploaded_poster or self.poster or self.uploaded_thumbnail or self.thumbnail
+
+    @property
     def poster_url(self):
         """Property used on serializers
         Prioritize uploaded_poster, if exists, then poster
@@ -1025,6 +1029,11 @@ class Media(models.Model):
         if not self.pk:
             return False
         return self.permissions.exists() or self.category.filter(is_rbac_category=True).exists()
+
+
+class VideoDownloadStats(models.Model):
+    media = models.OneToOneField(Media, on_delete=models.CASCADE, primary_key=True, related_name="download_stats")
+    starts = models.PositiveBigIntegerField(default=0)
 
 
 class MediaPermission(models.Model):
